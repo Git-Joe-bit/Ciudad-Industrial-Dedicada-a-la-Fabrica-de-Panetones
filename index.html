@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ciudad Panetonera Alpina · Simulador 3D (Three.js)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles/main.css?v=19">
+</head>
+<body>
+    <div id="canvasContainer"></div>
+
+    <!-- Retícula y prompts de interacción / Tour Guiado -->
+    <div id="crosshair" aria-hidden="true"></div>
+    <div id="interactPrompt" class="glass-panel hidden">
+        <span class="key-badge">E</span>
+        <span id="interactText">Interactuar</span>
+    </div>
+    <div id="toastBanner" class="glass-panel hidden"></div>
+
+    <!-- Tarjeta de subtítulos para Tour Guiado -->
+    <div id="tourBanner" class="glass-panel hidden">
+        <div class="tour-header">
+            <span id="tourTitle">1. Vista Panorámica</span>
+            <span id="tourProgress" class="tour-badge">1 / 7</span>
+        </div>
+        <p id="tourCaption" class="tour-caption">Descripción de la parada…</p>
+        <div class="tour-actions">
+            <button id="tourNextBtn" class="pill-btn">Siguiente ▶</button>
+            <button id="tourStopBtn" class="pill-btn">Salir ✕</button>
+        </div>
+    </div>
+
+    <!-- Panel Superior Izquierdo: Título, Misión y Estadísticas -->
+    <header id="hudHeader" class="glass-panel">
+        <div class="header-top">
+            <div>
+                <h1>Ciudad Panetonera Alpina</h1>
+                <p id="statusText" class="subtitle">Construyendo complejo industrial…</p>
+            </div>
+            <span class="badge-alt">3,850 m s.n.m.</span>
+        </div>
+        <div class="stats-row">
+            <span id="statsFps">-- FPS</span>
+            <span class="dot">·</span>
+            <span id="statsGeo">-- △</span>
+            <span class="dot">·</span>
+            <span id="statsDraws">-- draws</span>
+            <span class="dot">·</span>
+            <span id="missionBadge" class="mission-badge" title="Explora los edificios en Modo Turista y pulsa E para recogerlas">🎁 0/12</span>
+            <span class="dot">·</span>
+            <span id="questBadge" class="quest-badge" title="Misiones completadas con los NPCs capataces dentro de cada edificio">📜 0/5</span>
+        </div>
+        <div class="gpu-row">
+            <span id="gpuBadge" class="gpu-badge" title="Detectando aceleración por hardware GPU…">🖥️ GPU: detectando…</span>
+        </div>
+    </header>
+
+    <!-- Minijuego de Control de Calidad de Panetones (Tecla J o Panadería Piloto) -->
+    <section id="qcGamePanel" class="glass-panel hidden">
+        <div class="drawer-header">
+            <span>🧪 Control de Calidad · Panadería</span>
+            <button id="qcCloseBtn" class="mini-btn" title="Cerrar (Esc)">✕</button>
+        </div>
+        <div class="qc-stats">
+            <span id="qcScore">0/8</span>
+            <span id="qcStreak">×0</span>
+            <span id="qcLives">❤️❤️❤️</span>
+            <span id="qcStars">⭐ 0</span>
+        </div>
+        <div id="qcItemCard" class="qc-item-card">
+            <span id="qcItemEmoji">🍞</span>
+            <span id="qcItemLabel">Panetón Dorado Perfecto</span>
+        </div>
+        <div class="qc-timer-track"><div id="qcTimerFill"></div></div>
+        <div id="qcFeedback" class="qc-feedback">Aprueba dorados/estrella · Descarta crudos/quemados</div>
+        <div class="qc-actions">
+            <button id="qcApproveBtn" class="qc-btn-approve">✅ Aprobar (A / ←)</button>
+            <button id="qcRejectBtn" class="qc-btn-reject">🗑️ Descartar (D / →)</button>
+        </div>
+    </section>
+
+    <!-- Diálogo de NPC Capataz / Guía con Misiones -->
+    <section id="npcDialogCard" class="glass-panel hidden">
+        <div class="npc-header">
+            <span id="npcAvatar">👨‍🍳</span>
+            <div>
+                <div id="npcName">Maestro Alfredo</div>
+                <div id="npcRole">Jefe de Panadería Piloto</div>
+            </div>
+        </div>
+        <p id="npcText">…</p>
+        <div class="npc-actions">
+            <button id="npcActionBtn" class="pill-btn active">Acción</button>
+            <button id="npcCloseBtn" class="pill-btn">Cerrar</button>
+        </div>
+    </section>
+
+    <!-- Directorio de Interiores Visitables + Tablero de Producción en Vivo (Tecla U) -->
+    <aside id="interiorDrawer" class="glass-panel hidden">
+        <div class="drawer-header">
+            <span>🚪 Interiores con Propósito</span>
+            <button id="closeDrawerBtn" class="mini-btn" title="Cerrar (Tecla U)">✕</button>
+        </div>
+        <div class="economy-grid">
+            <div class="eco-card">
+                <span class="eco-label">Producción</span>
+                <span id="ecoRate" class="eco-val">1,480 /min</span>
+            </div>
+            <div class="eco-card">
+                <span class="eco-label">Harina Silos</span>
+                <span id="ecoFlour" class="eco-val">94%</span>
+            </div>
+            <div class="eco-card">
+                <span class="eco-label">Lotes Navidad</span>
+                <span id="ecoBatches" class="eco-val">12</span>
+            </div>
+            <div class="eco-card">
+                <span class="eco-label">Panetones</span>
+                <span id="ecoTotal" class="eco-val">12,450</span>
+            </div>
+        </div>
+        <div id="interiorList" class="interior-list"></div>
+    </aside>
+
+    <!-- Panel de Telemetría y Control de la Ruta Exclusiva del Espectador (Tecla R) -->
+    <section id="spectatorBanner" class="glass-panel hidden">
+        <div class="spectator-top">
+            <span id="specTitle">1. Plaza Central & Árbol Real</span>
+            <div class="spec-meta">
+                <span id="specAlt">3,850 m s.n.m.</span>
+                <span id="specStopBadge" class="tour-badge">1 / 12</span>
+            </div>
+        </div>
+        <p id="specDesc">Vista panorámica de la ciudad alpina… (arrastra para mirar 360°)</p>
+        <div class="spec-progress-track">
+            <div id="specProgressFill"></div>
+        </div>
+        <div class="spec-controls">
+            <div class="spec-group">
+                <button id="specPrevBtn" class="pill-btn" title="Parada anterior">◀</button>
+                <button id="specPauseBtn" class="pill-btn" title="Pausar / Reanudar">⏸ Pausa</button>
+                <button id="specNextBtn" class="pill-btn" title="Siguiente parada">▶</button>
+                <button id="specSpeedBtn" class="pill-btn" title="Cambiar velocidad">1× vel</button>
+            </div>
+            <div class="spec-group">
+                <button class="pill-btn spec-cam-btn active" data-spec-cam="cabin" title="Dentro de la cabina de cristal">Cabina</button>
+                <button class="pill-btn spec-cam-btn" data-spec-cam="chase" title="Seguimiento trasero">Atrás</button>
+                <button class="pill-btn spec-cam-btn" data-spec-cam="side" title="Ángulo lateral">Lateral</button>
+                <button id="specExitBtn" class="pill-btn" title="Salir del recorrido (Tecla R)">Salir ✕</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Panel Superior Derecho: Modos Dios / Turista, Vistas y Clima -->
+    <aside id="hudRight" class="glass-panel">
+        <div class="section-label">Modo de Exploración (Tecla F)</div>
+        <div class="mode-switch">
+            <button id="godModeBtn" class="mode-btn active" title="Vuelo y órbita libre por todo el mapa">🦅 Modo Dios</button>
+            <button id="touristModeBtn" class="mode-btn" title="Caminar sin volar, entrar a edificios e interactuar con E">🚶 Modo Turista</button>
+        </div>
+
+        <button id="spectatorRouteBtn" class="spectator-cta" title="Sube al Expreso Panorámico Real de cristal que recorre toda la ciudad (Tecla R)">🚡 Viajar en Ruta Espectador (R)</button>
+        <button id="interiorDirBtn" class="pill-btn" style="width:100%" title="Abrir directorio de interiores visitables y tablero de producción (Tecla U)">🚪 Visitar Interiores & Panel (U)</button>
+
+        <div class="section-label">Vistas Rápidas (Teclas 1–9)</div>
+        <div class="cam-grid">
+            <button class="cam-btn active" data-cam="overview">1. Ciudad Completa</button>
+            <button class="cam-btn" data-cam="mega1">2. Mega-Fábrica 1</button>
+            <button class="cam-btn" data-cam="mega2">3. Mega-Fábrica 2</button>
+            <button class="cam-btn" data-cam="silos">4. Silos y Energía</button>
+            <button class="cam-btn" data-cam="logistics">5. Puerto Glaciar</button>
+            <button class="cam-btn" data-cam="village">6. Villa Santa</button>
+            <button class="cam-btn" data-cam="sweets">7. Chocolatería y Talleres</button>
+            <button class="cam-btn" data-cam="mega3">8. Ciudadela Titán</button>
+            <button class="cam-btn cam-wide" data-cam="sleigh">9. Seguir Trineo de Santa 🛷</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-label">Clima, Tour y Render</div>
+        <div class="toggle-grid">
+            <button id="snowToggleBtn" class="pill-btn active" title="Quitar o agregar la nieve que cae del cielo (Tecla V)">❄️ Nieve Cielo: ON</button>
+            <button id="weatherBtn" class="pill-btn" title="Cambiar intensidad de nevada (Tecla N)">🌨️ Normal</button>
+            <button id="tourBtn" class="pill-btn" title="Recorrido automático narrado (Tecla G)">🎬 Tour Guiado</button>
+            <button id="fireworksBtn" class="pill-btn" title="Lanzar fuegos artificiales (Tecla K)">🎆 Fuegos</button>
+            <button id="cinemaBtn" class="pill-btn" title="Órbita cinematográfica">🎥 Órbita Auto</button>
+            <button id="bloomBtn" class="pill-btn active" title="Brillo nocturno (Tecla B)">✨ Bloom: ON</button>
+            <button id="wireframeBtn" class="pill-btn" title="Modo enmallado (Tecla M)">🕸️ Malla: OFF</button>
+            <button id="fastModeBtn" class="pill-btn" title="Desactivar sombras y efectos pesados para máximos FPS (Tecla L)">⚡ Fluido: OFF</button>
+            <button id="xrayRoofBtn" class="pill-btn" title="Abrir techos para ver todos los interiores y reservas de panetones (Tecla I)">🏛️ Interiores: OFF</button>
+            <button id="musicBtn" class="pill-btn active" title="Audio ambiental y efectos 3D (Tecla P)">🔊 Audio: ON</button>
+            <button id="qcGameBtn" class="pill-btn" title="Minijuego de Control de Calidad de Panetones (Tecla J)">🧪 Calidad (J)</button>
+            <button id="midnightShowBtn" class="pill-btn" title="Espectáculo sincronizado de luces y fuegos artificiales (Tecla O)">✨ Show 00:00 (O)</button>
+        </div>
+
+        <div class="slider-group">
+            <div class="slider-header">
+                <label for="snowIntensitySlider">❄️ Intensidad de nieve</label>
+                <span id="snowIntensityLabel">100%</span>
+            </div>
+            <input id="snowIntensitySlider" type="range" min="0" max="100" step="1" value="100" title="Controla cuántos copos caen">
+        </div>
+
+        <div class="slider-group">
+            <div class="slider-header">
+                <span>🌫️ Mar de Niebla</span>
+                <span id="fogDensityLabel">85%</span>
+            </div>
+            <input id="fogSlider" type="range" min="0" max="1" step="0.05" value="0.85">
+        </div>
+    </aside>
+
+    <!-- Minimapa Radar 2D Inferior Derecho -->
+    <div id="minimapPanel" class="glass-panel">
+        <div class="minimap-title">Radar Alpino</div>
+        <canvas id="minimapCanvas" width="144" height="144"></canvas>
+    </div>
+
+    <!-- Panel Inferior Central: Ciclo Día / Noche -->
+    <footer id="timePanel" class="glass-panel">
+        <button id="pauseTimeBtn" class="icon-btn" title="Pausar/Reanudar ciclo (Tecla T)">⏸</button>
+        <div class="time-info">
+            <span id="timeDisplay">17:45 🌇</span>
+        </div>
+        <input id="timeSlider" type="range" min="0" max="1" step="0.002" value="0.74" title="Hora del día">
+        <div class="preset-times">
+            <button class="mini-btn" data-time="0.27" title="Amanecer">🌅</button>
+            <button class="mini-btn" data-time="0.50" title="Mediodía">☀️</button>
+            <button class="mini-btn" data-time="0.75" title="Atardecer">🌇</button>
+            <button class="mini-btn" data-time="0.92" title="Noche Navideña">🎄</button>
+        </div>
+    </footer>
+
+    <!-- Ayuda rápida inferior izquierda -->
+    <div id="controlsHint" class="glass-panel">
+        WASD/Flechas: mover · Q/Espacio: subir/saltar · E: interactuar · R: Ruta Espectador · U: Interiores · F: Dios/Turista
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.getRegistrations().then((regs) => {
+                regs.forEach((r) => r.unregister());
+            }).catch(() => {});
+        }
+        if ("caches" in window) {
+            caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+        }
+        window.addEventListener("error", (ev) => {
+            const st = document.getElementById("statusText");
+            if (st && st.textContent.includes("Construyendo")) {
+                st.textContent = "Error al cargar escena: " + (ev.message || "revisa la consola (F12)");
+            }
+        });
+    </script>
+    <script type="module" src="./js/main.js?v=19"></script>
+</body>
+</html>
